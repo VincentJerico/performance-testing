@@ -9,7 +9,7 @@
 ![k6](https://img.shields.io/badge/k6-v2.3.0-7d64ff)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-<sub>QA portfolio: [01 journey](https://github.com/VincentJerico/qa-engineering-journey) · [02 framework](https://github.com/VincentJerico/playwright-framework-template) · [03 api](https://github.com/VincentJerico/api-testing-framework) · [04 taskflow](https://github.com/VincentJerico/taskflow-under-test) · [05 accessibility](https://github.com/VincentJerico/accessibility-testing) · [06 security](https://github.com/VincentJerico/security-testing) · **07 performance** · [profile](https://github.com/VincentJerico)</sub>
+<sub>QA portfolio: [01 journey](https://github.com/VincentJerico/qa-engineering-journey) · [02 framework](https://github.com/VincentJerico/playwright-framework-template) · [03 api](https://github.com/VincentJerico/api-testing-framework) · [04 taskflow](https://github.com/VincentJerico/taskflow-under-test) · [05 accessibility](https://github.com/VincentJerico/accessibility-testing) · [06 security](https://github.com/VincentJerico/security-testing) · **07 performance** · [playwright-ci](https://github.com/VincentJerico/playwright-ci) · [live site](https://vincentjerico.vercel.app) · [profile](https://github.com/VincentJerico)</sub>
 
 Performance tests for [TaskFlow](https://github.com/VincentJerico/taskflow-under-test), the task
 manager I built to be tested. I own the app, so I can do what you shouldn't do to someone else's
@@ -23,13 +23,19 @@ It's part of my [QA Engineering Journey](https://github.com/VincentJerico/qa-eng
 
 ## What I found
 
-| ID                                                                                        | Finding                                                                                                                                 | Severity |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| [PERF-001](docs/FINDINGS.md#perf-001-login-traffic-stalls-every-other-request)            | 60 logins per second pushed an unrelated 2 ms read to **12 seconds** at p95. Password hashing (`scryptSync`) blocks Node's only thread. | High     |
-| [PERF-002](docs/FINDINGS.md#perf-002-the-task-list-has-no-pagination)                     | `GET /api/tasks` has no pagination: 1.24 MB per board load at 10,000 tasks.                                                             | Low      |
-| [OBS-001](docs/FINDINGS.md#obs-001-task-crud-is-fast-capacity-depends-on-the-traffic-mix) | Task CRUD held over 7,000 requests/s with no errors. Capacity depends on the traffic mix, not one number.                               | Info     |
+| ID                                                                                               | Finding                                                                                                                                          | Severity | Status                                                                                                         |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------- |
+| [PERF-001](docs/FINDINGS.md#perf-001-login-traffic-stalls-every-other-request)                   | 60 logins per second pushed an unrelated 2 ms read to **12 seconds** at p95, because password hashing (`scryptSync`) blocked Node's only thread. | High     | Fixed in [taskflow-under-test#18](https://github.com/VincentJerico/taskflow-under-test/pull/18), gated nightly |
+| [PERF-002](docs/FINDINGS.md#perf-002-the-task-list-has-no-pagination)                            | `GET /api/tasks` has no pagination: 1.24 MB per board load at 10,000 tasks.                                                                      | Low      | Open                                                                                                           |
+| [OBS-001](docs/FINDINGS.md#obs-001-task-crud-is-fast-capacity-depends-on-the-traffic-mix)        | Task CRUD held over 7,000 requests/s with no errors. Capacity depends on the traffic mix, not one number.                                        | Info     | No action needed                                                                                               |
+| [OBS-002](docs/FINDINGS.md#obs-002-server-memory-during-the-soak-test)                           | Server memory flattens after warm-up: no leak in 14 soaks of 30 minutes.                                                                         | Info     | Closed, gated nightly                                                                                          |
+| [OBS-003](docs/FINDINGS.md#obs-003-at-60-loginss-the-fixed-build-runs-out-of-cpu-on-a-ci-runner) | At 60 logins per second the fixed build runs short of CPU on a CI runner, so the slowest reads vary with the runner.                             | Info     | Open, measured nightly                                                                                         |
 
-The full write-ups, with evidence, root cause and a fix to re-test, are in
+I re-ran the PERF-001 experiment before and after the fix on one machine. At 60 logins per second,
+reads went from 768.7 ms to 0.3 ms at p95. That machine is faster than the VM behind the 12-second
+figure, so compare those two numbers only with each other.
+
+The full write-ups, with evidence, root cause and re-test, are in
 [docs/FINDINGS.md](docs/FINDINGS.md). Raw numbers are in [docs/results/](docs/results/).
 
 ![k6 dashboard from the breakpoint run: request rate climbing past 10,000 per second](docs/breakpoint-dashboard.png)
@@ -107,8 +113,9 @@ Every nightly run on `main` is recorded automatically:
 
 - **Trend page:** [vincentjerico.github.io/performance-testing](https://vincentjerico.github.io/performance-testing/)
   charts the gates and key numbers across runs. Every point links to its CI run.
-- **[docs/results/LATEST.md](docs/results/LATEST.md):** the latest run in full. A rolling bot PR
-  (`chore(results): nightly results`) updates it each night; merge it to take a snapshot.
+- **Latest run in full:** a rolling bot PR,
+  [`chore(results): nightly results`](https://github.com/VincentJerico/performance-testing/pulls?q=is%3Apr+%22nightly+results%22),
+  updates `docs/results/LATEST.md` each night. Merging it saves that run as a snapshot on `main`.
 - **History:** one JSON line per run in `history.jsonl` on the
   [`results`](https://github.com/VincentJerico/performance-testing/tree/results) branch.
 
